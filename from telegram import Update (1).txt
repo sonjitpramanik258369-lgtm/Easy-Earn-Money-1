@@ -1,0 +1,174 @@
+html.com
+from telegram import Update
+from telegram.ext import ApplicationBuilder, CommandHandler, ContextTypes
+import datetime, random
+
+# ----------------------
+# Admin Settings
+# ----------------------
+ADMIN_ID = 1877493353  # Your Telegram ID
+
+# ----------------------
+# Database (In Memory)
+# ----------------------
+users = {}
+withdraw_requests = []
+
+# ----------------------
+# Start + Referral
+# ----------------------
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_id = update.message.from_user.id
+
+    if user_id not in users:
+        users[user_id] = {"points": 0, "last_bonus": None}
+
+        # Referral bonus
+        if context.args:
+            ref_id = int(context.args[0])
+            if ref_id in users and ref_id != user_id:
+                users[ref_id]["points"] += 10
+                await update.message.reply_text(
+                    "🎉 Referral Successful! Referrer earned +10 points!"
+                )
+
+    await update.message.reply_text(
+        "💸 Welcome to Easy Earn Money Bot!\n\n"
+        "Commands:\n"
+        "/ads - Earn Points (Monetized)\n"
+        "/daily - Daily Bonus\n"
+        "/points - Check Balance\n"
+        "/ref - Invite Friends\n"
+        "/withdraw - Withdraw Points\n"
+        "/admin - Admin Panel"
+    )
+
+# ----------------------
+# Ads (Monetized)
+# ----------------------
+async def ads(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_id = update.message.from_user.id
+
+    # Replace these links with your real CPA or affiliate offers
+    ads_list = [
+        "https://example-cpa-offer1.com",
+        "https://example-cpa-offer2.com",
+        "https://example-affiliate-link.com"
+    ]
+
+    ad_link = random.choice(ads_list)
+    await update.message.reply_text(
+        f"💸 Earn Points by Completing this Offer:\n\n"
+        f"👉 {ad_link}\n\n"
+        "📌 After completing, send screenshot to admin.\n"
+        "Admin will approve and add points manually."
+    )
+
+# ----------------------
+# Daily Bonus
+# ----------------------
+async def daily(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_id = update.message.from_user.id
+    today = str(datetime.date.today())
+
+    if users[user_id]["last_bonus"] == today:
+        await update.message.reply_text("❌ Already claimed today!")
+    else:
+        users[user_id]["points"] += 20
+        users[user_id]["last_bonus"] = today
+        await update.message.reply_text("🎁 Daily Bonus Claimed! +20 points")
+
+# ----------------------
+# Points
+# ----------------------
+async def points(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_id = update.message.from_user.id
+    balance = users[user_id]["points"]
+    await update.message.reply_text(f"💰 Your Total Points: {balance}")
+
+# ----------------------
+# Referral Link
+# ----------------------
+async def ref(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_id = update.message.from_user.id
+    link = f"https://t.me/easyearnmoney12_bot?start={user_id}"
+    await update.message.reply_text(
+        f"👥 Invite Friends & Earn!\n\nReferral Link:\n{link}\n\nEach join = +10 points"
+    )
+
+# ----------------------
+# Withdraw Request
+# ----------------------
+async def withdraw(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_id = update.message.from_user.id
+    balance = users[user_id]["points"]
+
+    if balance < 500:
+        await update.message.reply_text("❌ Minimum withdraw is 500 points!")
+        return
+
+    await update.message.reply_text(
+        "💳 Send your payment info like:\n\nBkash/Nagad Number: 01XXXXXXXXX\nAmount: 500 Tk"
+    )
+    withdraw_requests.append({"user_id": user_id, "points": balance})
+
+    users[user_id]["points"] = 0
+
+# ----------------------
+# Admin Panel
+# ----------------------
+async def admin(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_id = update.message.from_user.id
+    if user_id != ADMIN_ID:
+        await update.message.reply_text("❌ You are not admin!")
+        return
+
+    if not withdraw_requests:
+        await update.message.reply_text("📌 No withdraw requests yet.")
+        return
+
+    text = "📌 Withdraw Requests:\n\n"
+    for req in withdraw_requests:
+        text += f"➡️ User ID: {req['user_id']} | Points: {req['points']}\n"
+
+    await update.message.reply_text(text)
+
+# ----------------------
+# Admin Add Points Manually
+# ----------------------
+async def addpoints(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_id = update.message.from_user.id
+    if user_id != ADMIN_ID:
+        await update.message.reply_text("❌ Only admin can use this command!")
+        return
+    try:
+        target_id = int(context.args[0])
+        amount = int(context.args[1])
+        if target_id in users:
+            users[target_id]["points"] += amount
+            await update.message.reply_text(f"✅ Added {amount} points to user {target_id}")
+        else:
+            await update.message.reply_text("User not found!")
+    except:
+        await update.message.reply_text("Usage: /addpoints userID amount\nExample: /addpoints 12345 50")
+
+# ----------------------
+# Main Bot Run
+# ----------------------
+def main():
+    app = ApplicationBuilder().token("YOUR_TOKEN_HERE").build()
+
+    app.add_handler(CommandHandler("start", start))
+    app.add_handler(CommandHandler("ads", ads))
+    app.add_handler(CommandHandler("daily", daily))
+    app.add_handler(CommandHandler("points", points))
+    app.add_handler(CommandHandler("ref", ref))
+    app.add_handler(CommandHandler("withdraw", withdraw))
+    app.add_handler(CommandHandler("admin", admin))
+    app.add_handler(CommandHandler("addpoints", addpoints))
+
+    print("✅ Easy Earn Money Bot Running...")
+    app.run_polling()
+
+if __name__ == "__main__":
+    main()
